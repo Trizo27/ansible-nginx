@@ -1,0 +1,78 @@
+---
+# =============================================================================
+# PLAYBOOK: Instalación y configuración de Nginx + App estática Vite
+# AUTOR: Bruno
+# FECHA: Abril 2026
+# DESCRIPCIÓN:
+#   Este playbook automatiza la instalación de Nginx en la VM Debian 12
+#   y configura un vhost para servir una app estática buildeada con Vite.
+#
+# REQUISITOS PREVIOS:
+#   - Ansible instalado en Debian 13 (host)
+#   - VM Debian 12 accesible por SSH en 192.168.100.15
+#   - Clave SSH configurada en ~/.ssh/id_ansible
+#   - Role geerlingguy.nginx instalado:
+#       ansible-galaxy role install geerlingguy.nginx -p ~/ansible-nginx/roles
+#
+# CÓMO CORRER:
+#   ansible-playbook -i inventory/hosts.ini playbook.yml --ask-become-pass
+# =============================================================================
+
+- name: Instalar y configurar Nginx con vhost para app-test
+  hosts: webservers
+  become: true  # Usa sudo en la VM target
+
+  # ---------------------------------------------------------------------------
+  # ROLES
+  # Usamos el role oficial de geerlingguy para instalar y configurar Nginx.
+  # Este role maneja: instalación, configuración base y arranque del servicio.
+  # Fuente: https://github.com/geerlingguy/ansible-role-nginx
+  # ---------------------------------------------------------------------------
+  roles:
+    - role: geerlingguy.nginx
+
+  # ---------------------------------------------------------------------------
+  # TASKS
+  # Tareas personalizadas que corren después del role.
+  # ---------------------------------------------------------------------------
+  tasks:
+
+    - name: Crear directorio para la app estática
+      file:
+        path: /var/www/html/dist
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: '0755'
+
+    - name: Deshabilitar vhost default de Nginx
+      # El vhost default pisa al nuestro, lo eliminamos para que
+      # Nginx sirva nuestra app en vez de la página de bienvenida
+      file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: reload nginx
+
+    - name: Copiar vhost de app-test
+      # Copia el template Jinja2 (app-test.conf.j2) a /etc/nginx/conf.d/
+      # Nginx carga automáticamente todos los .conf de esa carpeta
+      # notify → dispara el handler "reload nginx" si hubo cambios
+      template:
+        src: templates/app-test.conf.j2
+        dest: /etc/nginx/conf.d/app-test.conf
+        owner: root
+        group: root
+        mode: '0644'
+      notify: reload nginx
+
+  # ---------------------------------------------------------------------------
+  # HANDLERS
+  # Se ejecutan al final del play SOLO si fueron notificados por alguna task.
+  # Evita recargar Nginx innecesariamente si no hubo cambios.
+  # ---------------------------------------------------------------------------
+  handlers:
+    - name: reload nginx
+      service:
+        name: nginx
+        state: reloaded
+        

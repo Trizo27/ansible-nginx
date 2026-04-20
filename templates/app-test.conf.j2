@@ -1,0 +1,27 @@
+# =============================================================================
+# VHOST NGINX: app-test
+# Template provisto por Fernanda Lopez
+# Sirve una app estática buildeada con Vite
+# Build generado con: npm run build → /dist
+# Deployado en: /var/www/html/dist
+# =============================================================================
+
+server {
+    listen 80;
+
+    # Logs separados por app para facilitar el debugging
+    access_log /var/log/nginx/app-test_access.log;
+    error_log  /var/log/nginx/app-test_error.log;
+
+    # Carpeta raíz donde Nginx busca los archivos
+    # Vite genera el build optimizado en /dist
+    root /var/www/html/dist;
+    index index.html;
+
+    location / {
+        # try_files es clave para SPAs:
+        # 1. Intenta servir el archivo exacto pedido ($uri)
+        # 2. Si no existe, sirve index.html (el router de JS maneja el resto)
+        try_files $uri /index.html;
+    }
+}

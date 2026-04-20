@@ -1,0 +1,11 @@
+# Roles descargados de Ansible Galaxy
+# Se instalan con: ansible-galaxy role install geerlingguy.nginx -p roles/
+roles/
+
+# Archivos de sistema
+.DS_Store
+*.retry
+
+# Cache de Ansible
+*.pyc
+__pycache__/
